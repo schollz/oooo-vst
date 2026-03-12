@@ -41,16 +41,16 @@ The monome integration is a C++ wrapper around [libmonome](https://github.com/mo
 - docs: [oooo.audio/docs](https://oooo.audio/docs/)
 - changelog: [oooo.audio/changelog](https://oooo.audio/changelog/)
 
-# Acknowledgements
+## acknowledgements
 
 This tool wouldn't be possible without the inspiration from monome's [softcut](https://github.com/monome/softcut-lib) library created and maintained by Ezra Buchla and Brian Crabtree for the monome norns.
 
-# License
+## license
+
 This project is licensed under **GNU General Public License v3.0 (GPL-3.0)**.
 
-Dependency and vendored license summary (one-line notices):
+There are number of dependencies:
 
-## core and vendored components
 | Project | License | Copyright / notice |
 |---|---|---|
 | JUCE Framework (v8.0.12) | Dual-license model (GPL/commercial); this distribution uses a commercial JUCE license | JUCE project notice: [https://juce.com/](https://juce.com/) |
