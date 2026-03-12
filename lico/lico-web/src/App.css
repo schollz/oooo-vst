@@ -1,0 +1,29 @@
+/* Editor area: CodeMirror fills flex container */
+.editor-area {
+  overflow: hidden;
+}
+
+.editor-area > div {
+  height: 100%;
+}
+
+.editor-area .cm-editor {
+  height: 100% !important;
+  border: 1px solid #3e3d32;
+  border-radius: 0 !important;
+}
+
+.editor-area .cm-editor .cm-scroller {
+  overflow: auto;
+}
+
+/* Console scrollbar */
+.console-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.console-scroll::-webkit-scrollbar-track {
+  background: #1e1f1a;
+}
+.console-scroll::-webkit-scrollbar-thumb {
+  background: #75715e;
+}

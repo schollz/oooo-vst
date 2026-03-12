@@ -1,0 +1,94 @@
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Linker files
+*.ilk
+
+# Debugger Files
+*.pdb
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# debug information files
+*.dwo
+
+# Build outputs
+build/
+build_dsp/
+modules/**/build/
+
+# CMake-generated files
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+CMakeFiles/
+
+# Test artifacts
+test_results/
+oooooooo/
+
+# Documentation generated artifacts
+site/
+build/doxygen/
+docs/api/
+benchmark.md
+build-release/
+build-debug/
+monotronvst/
+.DS_STORE
+.tmp
+
+# JS / frontend deps and outputs
+node_modules/
+**/node_modules/
+lico/lico-web/dist/
+lico/lico-web/.vite/
+
+# lico runtime build artifacts
+lico/lico-runtime/build/
+lico/lico-runtime/generated/
+
+# monome runtime build artifacts
+monome/build/
+monome/third-party/libmonome/build/
+
+# Domain checker outputs
+scripts/domains/domain_results.json
+scripts/domains/domain_results.csv
+website/.env
+website/readonly/
+juce/oooo-movie/*.png
+juce/oooo-movie/*.wav
+engine/build-benchmark/
+engine/build-profile-noinline/
+engine/build-profile/
+juce/build-debug-codex/
+oooo-vst/*

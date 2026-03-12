@@ -1,0 +1,310 @@
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/CMakeLists.txt /home/zns/Documents/oooo/monome/third-party/libmonome/CMakeLists.txt
+--- /home/zns/Documents/oooo/libmonome/CMakeLists.txt	2026-03-12 13:00:31.572359695 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/CMakeLists.txt	2026-03-09 07:00:29.138212468 -0700
+@@ -51,7 +51,12 @@
+ endif()
+ 
+ add_library(monome_static STATIC ${libmonome_sources})
+-set_target_properties(monome_static PROPERTIES OUTPUT_NAME "monome")
++if(WIN32)
++    # Avoid name collision with monome.dll import library (also monome.lib).
++    set_target_properties(monome_static PROPERTIES OUTPUT_NAME "monome_static")
++else()
++    set_target_properties(monome_static PROPERTIES OUTPUT_NAME "monome")
++endif()
+ target_compile_definitions(monome_static PRIVATE EMBED_PROTOS)
+ target_include_directories(monome_static PRIVATE src/private)
+ target_include_directories(monome_static PUBLIC
+Only in /home/zns/Documents/oooo/monome/third-party/libmonome/: patch.diff
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/src/libmonome.c /home/zns/Documents/oooo/monome/third-party/libmonome/src/libmonome.c
+--- /home/zns/Documents/oooo/libmonome/src/libmonome.c	2026-03-12 13:00:31.572359695 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/src/libmonome.c	2026-03-04 15:11:39.461907231 -0800
+@@ -24,7 +24,9 @@
+ #include <stdarg.h>
+ #include <stdlib.h>
+ #include <string.h>
++#if !defined(_WIN32)
+ #include <unistd.h>
++#endif
+ 
+ #include <monome.h>
+ #include "internal.h"
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/src/platform/windows.c /home/zns/Documents/oooo/monome/third-party/libmonome/src/platform/windows.c
+--- /home/zns/Documents/oooo/libmonome/src/platform/windows.c	2026-03-12 13:00:31.572359695 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/src/platform/windows.c	2026-03-04 12:38:33.877980092 -0800
+@@ -21,6 +21,7 @@
+ #include <stdlib.h>
+ #include <malloc.h>
+ #include <string.h>
++#include <io.h>
+ #include <fcntl.h>
+ #include <sys/types.h>
+ #include <sys/stat.h>
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/src/private/internal.h /home/zns/Documents/oooo/monome/third-party/libmonome/src/private/internal.h
+--- /home/zns/Documents/oooo/libmonome/src/private/internal.h	2026-03-12 13:00:31.573359707 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/src/private/internal.h	2026-03-04 12:38:39.183063182 -0800
+@@ -23,6 +23,11 @@
+ 
+ #include <sys/types.h>
+ 
++#if defined(_MSC_VER) && !defined(_SSIZE_T_DEFINED) && !defined(_SSIZE_T_)
++#include <BaseTsd.h>
++typedef SSIZE_T ssize_t;
++#endif
++
+ #include <monome.h>
+ 
+ typedef unsigned int uint_t;
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/src/proto/mext.c /home/zns/Documents/oooo/monome/third-party/libmonome/src/proto/mext.c
+--- /home/zns/Documents/oooo/libmonome/src/proto/mext.c	2026-03-12 13:00:31.573359707 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/src/proto/mext.c	2026-03-04 15:11:39.462907245 -0800
+@@ -36,6 +36,7 @@
+ static ssize_t mext_write_msg(monome_t *monome, mext_msg_t *msg) {
+ 	size_t payload_length;
+ 
++	ensure_payload_length_tables_initialized();
+ 	payload_length = outgoing_payload_lengths[msg->addr][msg->cmd];
+ 	msg->header = ((msg->addr & 0xF ) << 4) | (msg->cmd & 0xF);
+ 
+@@ -52,6 +53,7 @@
+ 	msg->addr = msg->header >> 4;
+ 	msg->cmd  = msg->header & 0xF;
+ 
++	ensure_payload_length_tables_initialized();
+ 	payload_length = incoming_payload_lengths[msg->addr][msg->cmd];
+ 
+ 	if( !payload_length )
+@@ -554,14 +556,26 @@
+ }
+ 
+ static mext_handler_t subsystem_event_handlers[16] = {
+-	[0 ... 15] = &mext_handler_noop,
+-
+-	[SS_SYSTEM]   = mext_handler_system,
+-	[SS_KEY_GRID] = mext_handler_key_grid,
+-	[SS_ENCODER]  = mext_handler_encoder,
+-	[SS_TILT]     = mext_handler_tilt
++	mext_handler_noop, mext_handler_noop, mext_handler_noop, mext_handler_noop,
++	mext_handler_noop, mext_handler_noop, mext_handler_noop, mext_handler_noop,
++	mext_handler_noop, mext_handler_noop, mext_handler_noop, mext_handler_noop,
++	mext_handler_noop, mext_handler_noop, mext_handler_noop, mext_handler_noop
+ };
+ 
++static int subsystem_event_handlers_initialized = 0;
++
++static void ensure_subsystem_event_handlers_initialized(void) {
++	if (subsystem_event_handlers_initialized) {
++		return;
++	}
++
++	subsystem_event_handlers[SS_SYSTEM] = mext_handler_system;
++	subsystem_event_handlers[SS_KEY_GRID] = mext_handler_key_grid;
++	subsystem_event_handlers[SS_ENCODER] = mext_handler_encoder;
++	subsystem_event_handlers[SS_TILT] = mext_handler_tilt;
++	subsystem_event_handlers_initialized = 1;
++}
++
+ /**
+  * device control functions
+  */
+@@ -570,14 +584,22 @@
+ 	SELF_FROM(monome);
+ 	mext_msg_t msg = {0, 0};
+ 	ssize_t status;
++	mext_handler_t handler;
++
++	ensure_subsystem_event_handlers_initialized();
+ 
+ 	while ((status = mext_read_msg(monome, &msg)) > 0) {
+ 		if (msg.addr == SS_SYSTEM) {
+-			subsystem_event_handlers[0](self, &msg, e);
++			subsystem_event_handlers[SS_SYSTEM](self, &msg, e);
+ 			continue;
+ 		}
+ 
+-		if(subsystem_event_handlers[msg.addr](self, &msg, e))
++		handler = subsystem_event_handlers[msg.addr];
++		if (handler == NULL) {
++			handler = mext_handler_noop;
++		}
++
++		if(handler(self, &msg, e))
+ 			return 1;
+ 	}
+ 
+diff --color -ru '--exclude=.git' '--exclude=.waf' /home/zns/Documents/oooo/libmonome/src/proto/mext.h /home/zns/Documents/oooo/monome/third-party/libmonome/src/proto/mext.h
+--- /home/zns/Documents/oooo/libmonome/src/proto/mext.h	2026-03-12 13:00:31.573359707 -0700
++++ /home/zns/Documents/oooo/monome/third-party/libmonome/src/proto/mext.h	2026-03-04 15:11:39.462907245 -0800
+@@ -15,11 +15,17 @@
+  */
+ 
+ #include <stdint.h>
++#include <string.h>
+ 
+ #include <monome.h>
+ #include "internal.h"
+ 
++#if defined(_MSC_VER)
++#define PACKED
++#pragma pack(push, 1)
++#else
+ #define PACKED __attribute__((__packed__))
++#endif
+ #define MONOME_T(ptr) ((monome_t *) ptr)
+ #define MEXT_T(ptr) ((mext_t *) ptr)
+ 
+@@ -101,81 +107,72 @@
+ } mext_cmd_t;
+ 
+ /* message lengths exclude one-byte header */
+-static size_t outgoing_payload_lengths[16][16] = {
+-	[0 ... 15][0 ... 15] = 0,
+-
+-	[SS_SYSTEM] = {
+-		[CMD_SYSTEM_QUERY]       = 0,
+-		[CMD_SYSTEM_GET_ID]      = 0,
+-		[CMD_SYSTEM_SET_ID]      = 32,
+-		[CMD_SYSTEM_GET_OFFSETS] = 0,
+-		[CMD_SYSTEM_SET_OFFSET]  = 3,
+-		[CMD_SYSTEM_GET_GRIDSZ]  = 0,
+-		[CMD_SYSTEM_SET_GRIDSZ]  = 2,
+-		[CMD_SYSTEM_GET_ADDR]    = 0,
+-		[CMD_SYSTEM_SET_ADDR]    = 2,
+-		[CMD_SYSTEM_GET_VERSION] = 0,
+-	},
+-
+-	[SS_LED_GRID] = {
+-		[CMD_LED_ON]           = 2,
+-		[CMD_LED_OFF]          = 2,
+-		[CMD_LED_ALL_ON]       = 0,
+-		[CMD_LED_ALL_OFF]      = 0,
+-		[CMD_LED_MAP]          = 10,
+-		[CMD_LED_ROW]          = 3,
+-		[CMD_LED_COLUMN]       = 3,
+-		[CMD_LED_INTENSITY]    = 1,
+-		[CMD_LED_LEVEL_SET]    = 3,
+-		[CMD_LED_LEVEL_ALL]    = 1,
+-		[CMD_LED_LEVEL_MAP]    = 34,
+-		[CMD_LED_LEVEL_ROW]    = 6,
+-		[CMD_LED_LEVEL_COLUMN] = 6
+-	},
+-
+-	[SS_LED_RING] = {
+-		[CMD_LED_RING_SET]   = 3,
+-		[CMD_LED_RING_ALL]   = 2,
+-		[CMD_LED_RING_MAP]   = 33,
+-		[CMD_LED_RING_RANGE] = 4,
+-		[CMD_LED_RING_INTENSITY] = 2
+-	},
+-
+-	[SS_TILT] = {
+-		[CMD_TILT_STATE_REQ] = 0,
+-		[CMD_TILT_ENABLE]    = 1,
+-		[CMD_TILT_DISABLE]   = 1
++static size_t outgoing_payload_lengths[16][16];
++static size_t incoming_payload_lengths[16][16];
++static int payload_length_tables_initialized = 0;
++
++static inline void ensure_payload_length_tables_initialized(void) {
++	if (payload_length_tables_initialized) {
++		return;
+ 	}
+-};
+ 
+-static size_t incoming_payload_lengths[16][16] = {
+-	[0 ... 15][0 ... 15] = 0,
++	memset(outgoing_payload_lengths, 0, sizeof(outgoing_payload_lengths));
++	memset(incoming_payload_lengths, 0, sizeof(incoming_payload_lengths));
+ 
+-	[SS_SYSTEM] = {
+-		[CMD_SYSTEM_QUERY_RESPONSE] = 2,
+-		[CMD_SYSTEM_ID]             = 32,
+-		[CMD_SYSTEM_GRID_OFFSET]    = 3,
+-		[CMD_SYSTEM_GRIDSZ]         = 2,
+-		[CMD_SYSTEM_ADDR]           = 2,
+-		[CMD_SYSTEM_VERSION]        = 8
+-	},
+-
+-	[SS_KEY_GRID] = {
+-		[CMD_KEY_DOWN] = 2,
+-		[CMD_KEY_UP]   = 2
+-	},
+-
+-	[SS_ENCODER] = {
+-		[CMD_ENCODER_DELTA]       = 2,
+-		[CMD_ENCODER_SWITCH_UP]   = 1,
+-		[CMD_ENCODER_SWITCH_DOWN] = 1
+-	},
+-
+-	[SS_TILT] = {
+-		[CMD_TILT_STATES] = 1,
+-		[CMD_TILT]        = 7
+-	}
+-};
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_QUERY] = 0;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GET_ID] = 0;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_SET_ID] = 32;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GET_OFFSETS] = 0;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_SET_OFFSET] = 3;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GET_GRIDSZ] = 0;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_SET_GRIDSZ] = 2;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GET_ADDR] = 0;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_SET_ADDR] = 2;
++	outgoing_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GET_VERSION] = 0;
++
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_ON] = 2;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_OFF] = 2;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_ALL_ON] = 0;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_ALL_OFF] = 0;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_MAP] = 10;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_ROW] = 3;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_COLUMN] = 3;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_INTENSITY] = 1;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_LEVEL_SET] = 3;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_LEVEL_ALL] = 1;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_LEVEL_MAP] = 34;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_LEVEL_ROW] = 6;
++	outgoing_payload_lengths[SS_LED_GRID][CMD_LED_LEVEL_COLUMN] = 6;
++
++	outgoing_payload_lengths[SS_LED_RING][CMD_LED_RING_SET] = 3;
++	outgoing_payload_lengths[SS_LED_RING][CMD_LED_RING_ALL] = 2;
++	outgoing_payload_lengths[SS_LED_RING][CMD_LED_RING_MAP] = 33;
++	outgoing_payload_lengths[SS_LED_RING][CMD_LED_RING_RANGE] = 4;
++	outgoing_payload_lengths[SS_LED_RING][CMD_LED_RING_INTENSITY] = 2;
++
++	outgoing_payload_lengths[SS_TILT][CMD_TILT_STATE_REQ] = 0;
++	outgoing_payload_lengths[SS_TILT][CMD_TILT_ENABLE] = 1;
++	outgoing_payload_lengths[SS_TILT][CMD_TILT_DISABLE] = 1;
++
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_QUERY_RESPONSE] = 2;
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_ID] = 32;
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GRID_OFFSET] = 3;
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_GRIDSZ] = 2;
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_ADDR] = 2;
++	incoming_payload_lengths[SS_SYSTEM][CMD_SYSTEM_VERSION] = 8;
++
++	incoming_payload_lengths[SS_KEY_GRID][CMD_KEY_DOWN] = 2;
++	incoming_payload_lengths[SS_KEY_GRID][CMD_KEY_UP] = 2;
++
++	incoming_payload_lengths[SS_ENCODER][CMD_ENCODER_DELTA] = 2;
++	incoming_payload_lengths[SS_ENCODER][CMD_ENCODER_SWITCH_UP] = 1;
++	incoming_payload_lengths[SS_ENCODER][CMD_ENCODER_SWITCH_DOWN] = 1;
++
++	incoming_payload_lengths[SS_TILT][CMD_TILT_STATES] = 1;
++	incoming_payload_lengths[SS_TILT][CMD_TILT] = 7;
++
++	payload_length_tables_initialized = 1;
++}
+ 
+ /* types */
+ 
+@@ -323,4 +320,8 @@
+ 			int16_t z;
+ 		} PACKED tilt;
+ 	} PACKED payload;
+-} PACKED;
++	} PACKED;
++
++#if defined(_MSC_VER)
++#pragma pack(pop)
++#endif

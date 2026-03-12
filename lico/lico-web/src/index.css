@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'JetBrains Mono Local';
+  src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Local';
+  src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Local';
+  src: url('/fonts/JetBrainsMono-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --color-mono-bg: #272822;
+  --color-mono-bg-alt: #1e1f1a;
+  --color-mono-border: #3e3d32;
+  --color-mono-green: #a6e22e;
+  --color-mono-green-bright: #b9f240;
+  --color-mono-cyan: #66d9ef;
+  --color-mono-muted: #75715e;
+  --color-mono-fg: #f8f8f2;
+  --color-mono-pink: #f92672;
+  --color-mono-yellow: #e6db74;
+  --color-mono-bg-hover: #2e2f28;
+  --font-mono: 'JetBrains Mono Local', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+  font-family: var(--font-mono);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
