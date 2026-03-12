@@ -1,6 +1,6 @@
 # oooo
 
-![engine/oooo.png]
+![engine/oooo.png](engine/oooo.png)
 
 oooo is a plugin by [Infinite Digits](https://infinitedigits.co) that has been in the works for half a decade. It started as a script for [monome norns](https://monome.org/docs/norns/) called [oooooo](https://github.com/schollz/oooooo) (2020), evolved into similar scripts like [acrostic](https://github.com/schollz/acrostic) (2021) and [ouroboros](https://github.com/schollz/ouroboros-norns) (2023) and was used in multiple [SuperCollider performances](https://github.com/schollz/performances/blob/135eac009aa945f7a623bfee39f3f3b2876f9b36/20241027/Ouroboros2.sc#L369) (2024), and eventually a JACK client called [oooooooo](https://github.com/schollz/oooooooo) (2025). This style of tool has been utilized for three Infinite Digits albums: [generations](https://infinitedigits.bandcamp.com/album/generations), [at the place](https://infinitedigits.bandcamp.com/album/at-the-place), and [for the theatre of the flat imagination](https://infinitedigits.bandcamp.com/album/for-the-theatre-of-the-flat-imagination).
 
