@@ -1,4 +1,7 @@
 # oooo
+
+![engine/oooo.png]
+
 oooo is a plugin by [Infinite Digits](https://infinitedigits.co) that has been in the works for half a decade. It started as a script for [monome norns](https://monome.org/docs/norns/) called [oooooo](https://github.com/schollz/oooooo) (2020), evolved into similar scripts like [acrostic](https://github.com/schollz/acrostic) (2021) and [ouroboros](https://github.com/schollz/ouroboros-norns) (2023) and was used in multiple [SuperCollider performances](https://github.com/schollz/performances/blob/135eac009aa945f7a623bfee39f3f3b2876f9b36/20241027/Ouroboros2.sc#L369) (2024), and eventually a JACK client called [oooooooo](https://github.com/schollz/oooooooo) (2025). This style of tool has been utilized for three Infinite Digits albums: [generations](https://infinitedigits.bandcamp.com/album/generations), [at the place](https://infinitedigits.bandcamp.com/album/at-the-place), and [for the theatre of the flat imagination](https://infinitedigits.bandcamp.com/album/for-the-theatre-of-the-flat-imagination).
 
 The core of this instrument are digital tape loops that can be created, destroyed, recorded and played, be leveled, panned, slowed, sped up, shortened, lengthened, overdubbed, destroyed, warbled, blown out. Every parameter has an LFO. It also includes features I use a lot in my own music practice: the ability to play loops like a mellotron with MIDI or the [monome grid](/docs/#grid), and a stereo version of my favorite reverb from Dattorro's effect design [paper](https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf).
@@ -33,7 +36,7 @@ The monome integration is a C++ wrapper around [libmonome](https://github.com/mo
 
 # Acknowledgements
 
-This style of tool has been through so many iterations. While this repository doesn't use [softcut](https://github.com/monome/softcut-lib) directly, it is inspired by that work (i.e. a dual-head transport record/play system that seamlessly cuts and crossfades between jumps). 
+This tool wouldn't be possible without the inspiration from monome's [softcut](https://github.com/monome/softcut-lib) library created and maintained by Ezra Buchla and Brian Crabtree for the monome norns.
 
 # License
 This project is licensed under **GNU General Public License v3.0 (GPL-3.0)**.
@@ -55,5 +58,3 @@ Dependency and vendored license summary (one-line notices):
 | WebSocket++ bundled MD5 (`md5.hpp`) | Permissive zlib-style license | Copyright (C) 1999, 2002 Aladdin Enterprises; L. Peter Deutsch |
 | WebSocket++ bundled UTF-8 validation (`utf8_validation.hpp`) | MIT | Copyright (c) 2008-2009 Bjoern Hoehrmann |
 | libcurl (linked) | curl license (MIT/X-derivative) | Use copyright/notice from the exact libcurl build you redistribute |
-
-For complete legal text and full notices, see `LICENSES.md`.
