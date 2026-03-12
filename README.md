@@ -16,6 +16,8 @@ Use the oooo tool as a standalone instrument or within a DAW. But in many ways, 
 
 This repo exists as the source code repository for the oooo engine, live-coding environment, and patched third-party codebases (libmonome, lua). The licenses for this codebase and the respective dependencies are outlined below. 
 
+What is *not* in this repo (currently) is the JUCE application developed from this engine, which is available for download at [oooo.audio](https://oooo.audio/downloads). Once I recoup the costs of licensing fees and development fees I will open-source the entire JUCE project as well.
+
 ## the engine
 
 The engine is a stereo audio looper written in C++ built around a central `Engine` class that orchestrates several modules: each loop is represented as a `Voice` that owns a dual-head transport (`CoreTransport`) for click-free boundary crossfading, a recording state machine that handles pre/post-roll fades, SVF filters, and optional tape emulation. A sample-accurate `Scheduler` dispatches commands (record start/stop, loop boundary changes, position cuts) at precise sample offsets using a lock-free SPSC queue. A `RoutingMatrix` handles stereo input-to-voice and voice-to-voice gains with one-block delay to avoid feedback loops, an `FxBus` manages reverb send processing, and a `LoopEditing` module handles non-real-time operations like extending, copying, and WAV export. Per-block audio flows: external input → routing matrix → per-voice processing (transport + recording + filters + tape) → FX bus → mixed output.
