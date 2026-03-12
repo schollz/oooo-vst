@@ -34,12 +34,12 @@ The monome integration is a C++ wrapper around [libmonome](https://github.com/mo
 
 ## links
 
-- website: [https://oooo.audio/](https://oooo.audio/)
-- about: [https://oooo.audio/about](https://oooo.audio/about)
-- downloads: [https://oooo.audio/downloads](https://oooo.audio/downloads)
-- buy: [https://oooo.audio/purchase](https://oooo.audio/purchase)
-- docs: [https://oooo.audio/docs](https://oooo.audio/docs)
-- changelog: [https://oooo.audio/changelog](https://oooo.audio/changelog)
+- website: [oooo.audio/](https://oooo.audio/)
+- about: [oooo.audio/about](https://oooo.audio/about/)
+- downloads: [oooo.audio/downloads](https://oooo.audio/downloads/)
+- buy: [oooo.audio/buy](https://oooo.audio/buy/)
+- docs: [oooo.audio/docs](https://oooo.audio/docs/)
+- changelog: [oooo.audio/changelog](https://oooo.audio/changelog/)
 
 # Acknowledgements
 
