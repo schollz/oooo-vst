@@ -90,138 +90,147 @@ function App() {
   {
     id: 'file-1',
     name: 'getting-started.lua',
-    code: [
-    '-- delete all existing loops',
-    'loops = o.list()',
-    'for i = 1, #loops do',
-    '  o.delete(loops[i])',
-    'end',
-    '',
-    '-- create 4 loops: 1s, 2s, 3s, 4s',
-    'created = {}',
-    'for seconds = 1, 4 do',
-    '  loop_id = o.create({ seconds = seconds })',
-    '  o.set(loop_id, {',
-    '    pan = 0.0,',
-    '    db = 0.0,',
-    '    reverb = 0.2,',
-    '    keep = 0.0,',
-    '  })',
-    '  created[#created + 1] = loop_id',
-    'end',
-    '',
-    "print('created loops', table.unpack(created))",
-    '',
-    "print('lico ready')",
-    '',
-    '',
-    '-- Globals only: selections run as separate chunks, so avoid top-level local.',
-    '',
-    '-- 1) Create a loop (fixed allocation rules are handled by host/engine).',
-    'loop_id = o.create({ seconds = 4.0 })',
-    "print('created loop_id', loop_id)",
-    '',
-    '-- 2) Inspect current loops and the loop snapshot.',
-    'loops = o.list()',
-    "print('loop count', #loops)",
-    'loop_state = o.get(loop_id)',
-    "print('loop state', loop_state and loop_state.seconds, loop_state and loop_state.playing)",
-    '',
-    '-- 3) Update loop target parameters.',
-    'o.set(loop_id, {',
-    '  seconds = 6.0,',
-    '  pan = -0.35,',
-    '  pan_slew = 1.0,',
-    '  db = -6.0,',
-    '  db_slew = 1.0,',
-    '  input = 0.8,',
-    '  pre = 0.2,',
-    '  rec = 1.0,',
-    '})',
-    '',
-    '-- 4) Transport commands.',
-    'o.record(loop_id, true)',
-    'o.play(loop_id, true)',
-    'o.jump(loop_id, 1.0)',
-    'o.jumpn(loop_id, 0.5)',
-    '',
-    '-- 5) Cleanup when needed.',
-    '-- o.record(loop_id, false)',
-    '-- o.play(loop_id, false)',
-    '-- o.delete(loop_id)',
-    '',
-    '-- Optional globals (bridge-dependent naming):',
-    '-- o.set_engine({ input = 0.75, dry = 0.9, wet = 0.2, reverb = 0.15 })',
-    '-- engine_state = o.get_engine()',
-    '',
-    '-- NOTE: when running selected segments, use globals for shared state.',
-    '-- Top-level `local` variables are chunk-scoped and will not persist across runs.',
-    '',
-    '-- core module: util',
-    "print('util.clamp(12, 0, 5) =>', util.clamp(12, 0, 5))",
-    "print('util.linlin(0, 10, 0, 1, 5) =>', util.linlin(0, 10, 0, 1, 5))",
-    '',
-    '-- core module: musicutil / MusicUtil',
-    "print('A4 freq =>', musicutil.note_num_to_freq(69))",
-    "print('freq 440 -> midi =>', MusicUtil.freq_to_note_num(440))",
-    '',
-    '-- core module: sequins / S',
-    "seq = S{ 'kick', 'snare', 'hat' }",
-    "print('sequins step 1 =>', seq())",
-    "print('sequins step 2 =>', seq())",
-    "print('sequins step 3 =>', seq())",
-    '',
-    '-- core module: lattice / Lattice',
-    'lat = Lattice:new{ auto = true, ppqn = 24 }',
-    'sp = lat:new_sprocket({',
-    '  division = 1/4,',
-    '  action = function(t)',
-    "    print('lattice tick transport', t)",
-    '  end',
-    '})',
-    'lat:start()',
-    '',
-    '-- clock example 1: store clock id and cancel it later (isms style)',
-    'clock.internal.set_tempo(120)',
-    'beat_count = 0',
-    'beat_clock_id = nil',
-    'beat_clock_id = clock.run(function()',
-    '  while true do',
-    '    clock.sync(1)',
-    '    beat_count = beat_count + 1',
-    "    print('beat @120bpm', beat_count, clock.get_beats())",
-    '    if beat_count >= 8 then',
-    "      print('canceling beat clock', beat_clock_id)",
-    '      clock.cancel(beat_clock_id)',
-    '      break',
-    '    end',
-    '  end',
-    'end)',
-    "print('started beat clock id', beat_clock_id)",
-    '',
-    '-- clock example 2: print every half beat',
-    'half_id = nil',
-    'half_count = 0',
-    'half_id = clock.run(function()',
-    '  while true do',
-    '    clock.sync(0.5)',
-    '    half_count = half_count + 1',
-    "    print('half-beat', clock.get_beats())",
-    '    if half_count >= 6 then',
-    "      print('canceling half-beat clock', half_id)",
-    '      clock.cancel(half_id)',
-    '      break',
-    '    end',
-    '  end',
-    'end)',
-    "print('started half-beat clock id', half_id)",
-    '',
-    '-- metro example',
-    'metro.event.tick = function(i, stage)',
-    "  print('metro', i, stage)",
-    'end',
-    'metro.start(1, 0.25, 4, 0)',
-  ].join('\n'),
+    code: `---------------------
+-- oooo core utils --
+---------------------
+
+print('oooo live coding ready')
+
+-- example: delete all existing loops
+loops = o.list()
+for i = 1, #loops do
+  o.delete(loops[i])
+end
+
+-- example: create 4 loops: 1s, 2s, 3s, 4s
+-- adding reverb and setting pan/db
+created = {}
+for seconds = 1, 4 do
+  loop_id = o.create({ seconds = seconds })
+  o.set(loop_id, {
+    pan = 0.0,
+    db = 0.0,
+    reverb = 0.2,
+    keep = 0.0,
+  })
+  created[#created + 1] = loop_id
+end
+-- created stores ids, which can be used for settings
+print('created loops', table.unpack(created))
+
+
+
+-- example: create a loop
+loop_id = o.create({ seconds = 4.0 })
+print('created loop_id', loop_id)
+
+-- example: inspect a loop
+loops = o.list()
+print('loop count', #loops)
+loop_state = o.get(loop_id)
+print('loop state', loop_state and loop_state.seconds, loop_state and loop_state.playing)
+
+-- example: update a loop
+o.set(loop_id, {
+  seconds = 6.0,
+  pan = -0.35,
+  pan_slew = 1.0,
+  db = -6.0,
+  db_slew = 1.0,
+  input = 0.8,
+  pre = 0.2,
+  rec = 1.0,
+})
+
+-- example: loop controls
+o.record(loop_id, true)
+o.play(loop_id, true)
+o.jump(loop_id, 1.0)
+o.jumpn(loop_id, 0.5)
+
+-- example: set engine
+o.set_engine({ input = 0.75, dry = 0.9, wet = 0.2, reverb = 0.15 })
+engine_state = o.get_engine()
+
+--------------------
+-- lua core utils --
+--------------------
+
+-- many of the lua core utils come from
+-- monome norns (licensed GPL code)
+-- to make it more seamless to move between norns lua
+-- and oooo lua
+
+-- example: util for clamping/mapping
+-- https://monome.org/docs/norns/api/modules/lib.util.html
+print('util.clamp(12, 0, 5) =>', util.clamp(12, 0, 5))
+print('util.linlin(0, 10, 0, 1, 5) =>', util.linlin(0, 10, 0, 1, 5))
+
+-- example: musicutil for music stuff
+-- https://monome.org/docs/norns/reference/lib/musicutil
+print('A4 freq =>', musicutil.note_num_to_freq(69))
+print('freq 440 -> midi =>', musicutil.freq_to_note_num(440))
+
+-- example: sequins
+-- https://monome.org/docs/crow/sequins2/
+seq = S{ 'kick', 'snare', 'hat' }
+print('sequins step 1 =>', seq())
+print('sequins step 2 =>', seq())
+print('sequins step 3 =>', seq())
+
+-- example: lattice
+-- https://monome.org/docs/norns/reference/lib/lattice
+lat = Lattice:new{ auto = true, ppqn = 24 }
+sp = lat:new_sprocket({
+  division = 1/4,
+  action = function(t)
+    print('lattice tick transport', t)
+  end
+})
+lat:start()
+
+-- example: clocks
+-- https://monome.org/docs/norns/clocks/
+clock.internal.set_tempo(120)
+beat_count = 0
+beat_clock_id = nil
+beat_clock_id = clock.run(function()
+  while true do
+    clock.sync(1)
+    beat_count = beat_count + 1
+    print('beat @120bpm', beat_count, clock.get_beats())
+    if beat_count >= 8 then
+      print('canceling beat clock', beat_clock_id)
+      clock.cancel(beat_clock_id)
+      break
+    end
+  end
+end)
+print('started beat clock id', beat_clock_id)
+
+-- exmaple: clocks example 2
+half_id = nil
+half_count = 0
+half_id = clock.run(function()
+  while true do
+    clock.sync(0.5)
+    half_count = half_count + 1
+    print('half-beat', clock.get_beats())
+    if half_count >= 6 then
+      print('canceling half-beat clock', half_id)
+      clock.cancel(half_id)
+      break
+    end
+  end
+end)
+print('started half-beat clock id', half_id)
+
+-- example: metros
+-- https://monome.org/docs/norns/reference/metro
+metro.event.tick = function(i, stage)
+  print('metro', i, stage)
+end
+metro.start(1, 0.25, 4, 0)`,
   }])
   const [activeFileId, setActiveFileId] = useState<string>('file-1')
   const [consoleEntries, setConsoleEntries] = useState<ConsoleEntry[]>([])
@@ -398,14 +407,6 @@ function App() {
     sendCommand({ type: 'run_segment', requestId, code: selected, filename: runLabel })
   }, [activeFile, appendCommandConsole, nextRequestId, sendCommand])
 
-  const runFile = useCallback(() => {
-    if (!activeFile) {
-      return
-    }
-    appendCommandConsole(activeFile.code)
-    sendCommand({ type: 'run_file', requestId: nextRequestId(), code: activeFile.code, filename: activeFile.name })
-  }, [activeFile, appendCommandConsole, nextRequestId, sendCommand])
-
   const resetVm = useCallback(() => {
     appendCommandConsole('reset_vm')
     sendCommand({ type: 'reset_vm', requestId: nextRequestId() })
@@ -536,14 +537,14 @@ function App() {
         <div className="flex items-center gap-1">
           <button
             className="px-1.5 py-0.5 text-mono-muted hover:text-mono-green hover:bg-mono-border active:text-mono-green active:scale-90 bg-transparent border-none cursor-pointer text-sm transition-transform duration-100"
-            title="Reset VM"
+            title="Reset VM — restarts the Lua runtime, clearing all state and stopping all clocks/loops"
             onClick={resetVm}
           >
             <FontAwesomeIcon icon={faRotateRight} />
           </button>
           <button
             className="px-1.5 py-0.5 text-mono-muted hover:text-mono-pink hover:bg-mono-border active:text-mono-pink active:scale-90 bg-transparent border-none cursor-pointer text-sm transition-transform duration-100"
-            title="Clear Console"
+            title="Clear Console — removes all output from the console panel"
             onClick={() => {
               setConsoleEntries([])
               setExpandedCommandIds(new Set())
@@ -595,16 +596,10 @@ function App() {
         <button
           className="flex items-center gap-1.5 px-3 py-1 bg-mono-green text-mono-bg font-bold text-xs uppercase tracking-wide border-none cursor-pointer hover:bg-mono-green-bright active:brightness-85"
           onClick={runSelection}
+          title="Run selected text, or the paragraph under the cursor if nothing is selected (Cmd/Ctrl+Enter)"
         >
           <FontAwesomeIcon icon={faPlay} size="xs" />
           Run Selection
-        </button>
-        <button
-          className="flex items-center gap-1.5 px-3 py-1 bg-mono-border text-mono-fg font-bold text-xs uppercase tracking-wide border border-mono-muted cursor-pointer hover:bg-mono-bg-hover active:brightness-85"
-          onClick={runFile}
-        >
-          <FontAwesomeIcon icon={faPlay} size="xs" />
-          Run File
         </button>
       </div>
 
