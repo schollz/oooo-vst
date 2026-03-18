@@ -56,16 +56,7 @@ double equalPowerFadeGain(double fadeValue) noexcept {
 
 double easeInOutExpo01(double t) noexcept {
     const double clamped = std::clamp(t, 0.0, 1.0);
-    if (clamped <= 0.0) {
-        return 0.0;
-    }
-    if (clamped >= 1.0) {
-        return 1.0;
-    }
-    if (clamped < 0.5) {
-        return 0.5 * std::pow(2.0, (20.0 * clamped) - 10.0);
-    }
-    return 1.0 - (0.5 * std::pow(2.0, (-20.0 * clamped) + 10.0));
+    return clamped * clamped * (3.0 - (2.0 * clamped));
 }
 
 }  // namespace

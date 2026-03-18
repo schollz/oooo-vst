@@ -92,3 +92,4 @@ engine/build-profile-noinline/
 engine/build-profile/
 juce/build-debug-codex/
 oooo-vst/*
+juce/release/*
