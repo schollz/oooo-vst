@@ -72,6 +72,10 @@ node_modules/
 lico/lico-web/dist/
 lico/lico-web/.vite/
 
+# Python cache directories
+__pycache__/
+**/__pycache__/
+
 # lico runtime build artifacts
 lico/lico-runtime/build/
 lico/lico-runtime/generated/
