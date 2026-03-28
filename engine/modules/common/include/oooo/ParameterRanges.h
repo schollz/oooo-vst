@@ -27,6 +27,8 @@ extern const ParameterRange kTapeBassQRange;
 extern const ParameterRange kNoteAdsrSecondsRange;
 extern const ParameterRange kNoteAdsrSustainRange;
 extern const ParameterRange kNoteStartPercentRange;
+extern const ParameterRange kNoteResetEverySecondsRange;
+extern const ParameterRange kNoteResetToPercentRange;
 
 double clampToRange(double value, const ParameterRange& range);
 double clampPlaybackRate(double playbackRate);
@@ -49,5 +51,7 @@ double clampTapeBassQ(double q);
 double clampNoteAdsrSeconds(double seconds);
 double clampNoteAdsrSustain(double sustainLevel);
 double clampNoteStartPercent(double percent);
+double clampNoteResetEverySeconds(double seconds);
+double clampNoteResetToPercent(double percent);
 
 }  // namespace oooo
