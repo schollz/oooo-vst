@@ -128,8 +128,13 @@ Status Voice::initialize(const Configuration& config) noexcept {
     playbackRateSmoother_.setRampSeconds(0.0, sampleRate_);
     userPlaybackRate_ = 1.0;
     basePlaybackRate_ = 1.0;
+    noteResetElapsedSamples_ = 0;
+    noteResetNextTriggerSamples_ = 0;
     resetTapeStopRamp(1.0);
     setNotePlaybackParams(notePlaybackParams_);
+    if (playbackEnabled_) {
+        resetNoteResetCounterOnPlaybackStart();
+    }
     clearAllNoteHeads();
     hasLastNoteHeadPhase_ = false;
     lastNoteHeadPhaseFrames_ = static_cast<double>(loopStartFrame_);
@@ -182,6 +187,9 @@ void Voice::setPlaybackEnabled(bool enabled) noexcept {
     playbackEnabled_ = enabled;
     transport_.setPlaybackEnabled(enabled);
     if (changed) {
+        if (!wasEnabled && enabled) {
+            resetNoteResetCounterOnPlaybackStart();
+        }
         if (!wasEnabled && enabled && tapeStopModeIncludesStart()) {
             startTapeStopRamp(kTapeStopMinFactor, kTapeStopMaxFactor);
         } else if (wasEnabled && !enabled && tapeStopModeIncludesStop()) {
@@ -250,12 +258,19 @@ void Voice::setTapeStopMode(TapeStopMode mode) noexcept {
 }
 
 void Voice::setNotePlaybackParams(const NotePlaybackParams& params) noexcept {
+    const std::uint64_t previousResetIntervalSamples = noteResetIntervalSamples();
     notePlaybackParams_.adsr.attackSeconds = clampNoteAdsrSeconds(params.adsr.attackSeconds);
     notePlaybackParams_.adsr.decaySeconds = clampNoteAdsrSeconds(params.adsr.decaySeconds);
     notePlaybackParams_.adsr.sustainLevel = clampNoteAdsrSustain(params.adsr.sustainLevel);
     notePlaybackParams_.adsr.releaseSeconds = clampNoteAdsrSeconds(params.adsr.releaseSeconds);
     notePlaybackParams_.startMode = params.startMode;
     notePlaybackParams_.noteStartPercent = clampNoteStartPercent(params.noteStartPercent);
+    notePlaybackParams_.resetEverySeconds = clampNoteResetEverySeconds(params.resetEverySeconds);
+    notePlaybackParams_.resetToPercent = clampNoteResetToPercent(params.resetToPercent);
+
+    if (playbackEnabled_ && previousResetIntervalSamples != noteResetIntervalSamples()) {
+        recomputeNoteResetNextTriggerFromElapsed();
+    }
 }
 
 Voice::NotePlaybackParams Voice::notePlaybackParams() const noexcept {
@@ -818,6 +833,7 @@ Status Voice::processBlock(const ProcessContext& context) noexcept {
         recordingStateMachine_.setTargetInputWriteGain(smoothedInputWriteGain);
 
         transport_.setPlaybackRate(playbackRate);
+        processTransportPeriodicReset(playbackRate);
 
         const RecordState previousRecordState = recordingStateMachine_.recordState();
         const RecordingFrameDecision recordDecision = recordingStateMachine_.processFrame(playbackRate);
@@ -1377,6 +1393,54 @@ HeadState Voice::noteStageToHeadState(NoteEnvelopeStage stage) noexcept {
             return HeadState::Stopped;
     }
     return HeadState::Stopped;
+}
+
+std::uint64_t Voice::noteResetIntervalSamples() const noexcept {
+    if (!(sampleRate_ > 0.0) || !(notePlaybackParams_.resetEverySeconds > 0.0)) {
+        return 0;
+    }
+    const auto intervalSamples =
+        static_cast<std::uint64_t>(std::llround(notePlaybackParams_.resetEverySeconds * sampleRate_));
+    return std::max<std::uint64_t>(1, intervalSamples);
+}
+
+void Voice::resetNoteResetCounterOnPlaybackStart() noexcept {
+    noteResetElapsedSamples_ = 0;
+    recomputeNoteResetNextTriggerFromElapsed();
+}
+
+void Voice::recomputeNoteResetNextTriggerFromElapsed() noexcept {
+    const std::uint64_t intervalSamples = noteResetIntervalSamples();
+    if (intervalSamples == 0) {
+        noteResetNextTriggerSamples_ = 0;
+        return;
+    }
+    noteResetNextTriggerSamples_ = ((noteResetElapsedSamples_ / intervalSamples) + 1) * intervalSamples;
+}
+
+void Voice::processTransportPeriodicReset(double currentLoopRate) noexcept {
+    if (!playbackEnabled_) {
+        return;
+    }
+
+    ++noteResetElapsedSamples_;
+    const std::uint64_t intervalSamples = noteResetIntervalSamples();
+    if (intervalSamples == 0 || noteResetNextTriggerSamples_ == 0
+        || noteResetElapsedSamples_ < noteResetNextTriggerSamples_) {
+        return;
+    }
+
+    const std::uint32_t loopFrameSpan = loopEndFrame_ - loopStartFrame_;
+    if (loopFrameSpan > 0) {
+        const double normalized = notePlaybackParams_.resetToPercent / 100.0;
+        const double targetFrame = static_cast<double>(loopStartFrame_)
+            + (normalized * static_cast<double>(loopFrameSpan));
+        transport_.cutToPositionAndRate(targetFrame, currentLoopRate);
+    }
+
+    do {
+        noteResetNextTriggerSamples_ += intervalSamples;
+    } while (noteResetNextTriggerSamples_ <= noteResetElapsedSamples_);
 }
 
 void Voice::updateTransportMode() noexcept {

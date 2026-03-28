@@ -38,6 +38,8 @@ public:
         NoteAdsr adsr {};
         NoteHeadStartMode startMode = NoteHeadStartMode::LastNoteHead;
         double noteStartPercent = 0.0;
+        double resetEverySeconds = 0.0;
+        double resetToPercent = 0.0;
     };
 
     enum class TapeStopMode : std::uint8_t {
@@ -309,6 +311,10 @@ private:
     void advanceNotePhase(NoteHead& head, double effectiveRate) noexcept;
     void processNoteHeadsFrame(double currentLoopRate, double* sumLeft, double* sumRight) noexcept;
     [[nodiscard]] static HeadState noteStageToHeadState(NoteEnvelopeStage stage) noexcept;
+    [[nodiscard]] std::uint64_t noteResetIntervalSamples() const noexcept;
+    void resetNoteResetCounterOnPlaybackStart() noexcept;
+    void recomputeNoteResetNextTriggerFromElapsed() noexcept;
+    void processTransportPeriodicReset(double currentLoopRate) noexcept;
 
     CoreTransport transport_ {};
     RecordingStateMachine recordingStateMachine_ {};
@@ -376,6 +382,8 @@ private:
     bool hasLastNoteHeadPhase_ = false;
     double lastNoteHeadPhaseFrames_ = 0.0;
     std::uint32_t noteStartRandomState_ = 1u;
+    std::uint64_t noteResetElapsedSamples_ = 0;
+    std::uint64_t noteResetNextTriggerSamples_ = 0;
 
     LinearSmoother playbackRateSmoother_ {};
     LinearSmoother bufferKeepGainSmoother_ {};

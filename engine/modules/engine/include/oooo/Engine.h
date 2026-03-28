@@ -50,6 +50,8 @@ public:
         NoteAdsr adsr {};
         NoteHeadStartMode startMode = NoteHeadStartMode::LastNoteHead;
         double noteStartPercent = 0.0;
+        double resetEverySeconds = 0.0;
+        double resetToPercent = 0.0;
     };
 
     struct Configuration {
