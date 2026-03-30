@@ -70,6 +70,7 @@ class LuaHost {
   static int l_metro_stop(lua_State* l);
   static int l_metro_clear(lua_State* l);
   static int l_o_create(lua_State* l);
+  static int l_o_duplicate(lua_State* l);
   static int l_o_delete(lua_State* l);
   static int l_o_clear(lua_State* l);
   static int l_o_list(lua_State* l);

@@ -289,6 +289,65 @@ std::optional<double> getOptionalNumberField(lua_State* l, int index, const char
   return value;
 }
 
+bool parseOptionalNumberField(lua_State* l, int index, const char* key, std::optional<double>& out) {
+  const auto v = getOptionalNumberField(l, index, key);
+  if (v.has_value() && std::isnan(*v)) {
+    return false;
+  }
+  out = v;
+  return true;
+}
+
+bool parseOptionalNumberFieldWithAlias(lua_State* l,
+                                       int index,
+                                       const char* key,
+                                       const char* alias,
+                                       std::optional<double>& out) {
+  std::optional<double> primary;
+  if (!parseOptionalNumberField(l, index, key, primary)) {
+    return false;
+  }
+  std::optional<double> secondary;
+  if (!parseOptionalNumberField(l, index, alias, secondary)) {
+    return false;
+  }
+  out = primary.has_value() ? primary : secondary;
+  return true;
+}
+
+bool parseOptionalBooleanField(lua_State* l, int index, const char* key, std::optional<bool>& out) {
+  lua_getfield(l, index, key);
+  if (lua_isnil(l, -1)) {
+    lua_pop(l, 1);
+    out = std::nullopt;
+    return true;
+  }
+  if (!lua_isboolean(l, -1)) {
+    lua_pop(l, 1);
+    return false;
+  }
+  out = (lua_toboolean(l, -1) != 0);
+  lua_pop(l, 1);
+  return true;
+}
+
+bool parseOptionalBooleanFieldWithAlias(lua_State* l,
+                                        int index,
+                                        const char* key,
+                                        const char* alias,
+                                        std::optional<bool>& out) {
+  std::optional<bool> primary;
+  if (!parseOptionalBooleanField(l, index, key, primary)) {
+    return false;
+  }
+  std::optional<bool> secondary;
+  if (!parseOptionalBooleanField(l, index, alias, secondary)) {
+    return false;
+  }
+  out = primary.has_value() ? primary : secondary;
+  return true;
+}
+
 std::string toIdentifierPrefix(const std::string& code, int line, int column) {
   if (line < 1 || column < 1) {
     return "";
@@ -494,6 +553,10 @@ void LuaHost::registerBindings() {
 
   lua_pushstring(L_, "create");
   pushHostClosure(L_, &LuaHost::l_o_create, this);
+  lua_settable(L_, -3);
+
+  lua_pushstring(L_, "duplicate");
+  pushHostClosure(L_, &LuaHost::l_o_duplicate, this);
   lua_settable(L_, -3);
 
   lua_pushstring(L_, "delete");
@@ -826,10 +889,72 @@ int LuaHost::l_o_create(lua_State* l) {
     const auto dbSlew = getOptionalNumberField(l, 1, "db_slew");
     const auto pan = getOptionalNumberField(l, 1, "pan");
     const auto panSlew = getOptionalNumberField(l, 1, "pan_slew");
+    const auto rvSend = getOptionalNumberField(l, 1, "rv_send");
+    std::optional<double> rate;
+    std::optional<double> panLfoPeriod;
+    std::optional<double> panLfoMin;
+    std::optional<double> panLfoMax;
+    std::optional<bool> panLfoActive;
+    std::optional<double> dbLfoPeriod;
+    std::optional<double> dbLfoMin;
+    std::optional<double> dbLfoMax;
+    std::optional<bool> dbLfoActive;
+    std::optional<double> lengthLfoPeriod;
+    std::optional<double> lengthLfoMin;
+    std::optional<double> lengthLfoMax;
+    std::optional<bool> lengthLfoActive;
+    std::optional<double> startLfoPeriod;
+    std::optional<double> startLfoMin;
+    std::optional<double> startLfoMax;
+    std::optional<bool> startLfoActive;
+    std::optional<double> rateLfoPeriod;
+    std::optional<double> rateLfoMin;
+    std::optional<double> rateLfoMax;
+    std::optional<bool> rateLfoActive;
+
+    if (!parseOptionalNumberField(l, 1, "rate", rate)
+        || !parseOptionalNumberField(l, 1, "pan_lfo_period", panLfoPeriod)
+        || !parseOptionalNumberField(l, 1, "pan_lfo_min", panLfoMin)
+        || !parseOptionalNumberField(l, 1, "pan_lfo_max", panLfoMax)
+        || !parseOptionalNumberField(l, 1, "db_lfo_period", dbLfoPeriod)
+        || !parseOptionalNumberField(l, 1, "db_lfo_min", dbLfoMin)
+        || !parseOptionalNumberField(l, 1, "db_lfo_max", dbLfoMax)
+        || !parseOptionalNumberField(l, 1, "length_lfo_period", lengthLfoPeriod)
+        || !parseOptionalNumberField(l, 1, "length_lfo_min", lengthLfoMin)
+        || !parseOptionalNumberField(l, 1, "length_lfo_max", lengthLfoMax)
+        || !parseOptionalNumberField(l, 1, "start_lfo_period", startLfoPeriod)
+        || !parseOptionalNumberField(l, 1, "start_lfo_min", startLfoMin)
+        || !parseOptionalNumberField(l, 1, "start_lfo_max", startLfoMax)
+        || !parseOptionalNumberFieldWithAlias(l, 1, "rate_lfo_period", "lfo_period", rateLfoPeriod)
+        || !parseOptionalNumberFieldWithAlias(l, 1, "rate_lfo_min", "lfo_min", rateLfoMin)
+        || !parseOptionalNumberFieldWithAlias(l, 1, "rate_lfo_max", "lfo_max", rateLfoMax)) {
+      pushLuaError(l, "o.create options must be numeric");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 1, "pan_lfo_active", panLfoActive)) {
+      pushLuaError(l, "pan_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 1, "db_lfo_active", dbLfoActive)) {
+      pushLuaError(l, "db_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 1, "length_lfo_active", lengthLfoActive)) {
+      pushLuaError(l, "length_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 1, "start_lfo_active", startLfoActive)) {
+      pushLuaError(l, "start_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanFieldWithAlias(l, 1, "rate_lfo_active", "lfo_active", rateLfoActive)) {
+      pushLuaError(l, "rate_lfo_active must be boolean");
+      return 2;
+    }
 
     const auto isBad = [](const std::optional<double>& v) { return v.has_value() && std::isnan(*v); };
     if (isBad(beats) || isBad(seconds) || isBad(fade) || isBad(pre) || isBad(preSlew) || isBad(rec) ||
-        isBad(recSlew) || isBad(db) || isBad(dbSlew) || isBad(pan) || isBad(panSlew)) {
+        isBad(recSlew) || isBad(db) || isBad(dbSlew) || isBad(pan) || isBad(panSlew) || isBad(rvSend)) {
       pushLuaError(l, "o.create options must be numeric");
       return 2;
     }
@@ -861,6 +986,72 @@ int LuaHost::l_o_create(lua_State* l) {
     if (panSlew.has_value()) {
       spec.panSlew = *panSlew;
     }
+    if (rvSend.has_value()) {
+      spec.rvSend = *rvSend;
+    }
+    if (panLfoPeriod.has_value()) {
+      spec.panLfoPeriod = *panLfoPeriod;
+    }
+    if (panLfoMin.has_value()) {
+      spec.panLfoMin = *panLfoMin;
+    }
+    if (panLfoMax.has_value()) {
+      spec.panLfoMax = *panLfoMax;
+    }
+    if (panLfoActive.has_value()) {
+      spec.panLfoActive = *panLfoActive;
+    }
+    if (dbLfoPeriod.has_value()) {
+      spec.dbLfoPeriod = *dbLfoPeriod;
+    }
+    if (dbLfoMin.has_value()) {
+      spec.dbLfoMin = *dbLfoMin;
+    }
+    if (dbLfoMax.has_value()) {
+      spec.dbLfoMax = *dbLfoMax;
+    }
+    if (dbLfoActive.has_value()) {
+      spec.dbLfoActive = *dbLfoActive;
+    }
+    if (lengthLfoPeriod.has_value()) {
+      spec.lengthLfoPeriod = *lengthLfoPeriod;
+    }
+    if (lengthLfoMin.has_value()) {
+      spec.lengthLfoMin = *lengthLfoMin;
+    }
+    if (lengthLfoMax.has_value()) {
+      spec.lengthLfoMax = *lengthLfoMax;
+    }
+    if (lengthLfoActive.has_value()) {
+      spec.lengthLfoActive = *lengthLfoActive;
+    }
+    if (startLfoPeriod.has_value()) {
+      spec.startLfoPeriod = *startLfoPeriod;
+    }
+    if (startLfoMin.has_value()) {
+      spec.startLfoMin = *startLfoMin;
+    }
+    if (startLfoMax.has_value()) {
+      spec.startLfoMax = *startLfoMax;
+    }
+    if (startLfoActive.has_value()) {
+      spec.startLfoActive = *startLfoActive;
+    }
+    if (rate.has_value()) {
+      spec.rate = *rate;
+    }
+    if (rateLfoPeriod.has_value()) {
+      spec.rateLfoPeriod = *rateLfoPeriod;
+    }
+    if (rateLfoMin.has_value()) {
+      spec.rateLfoMin = *rateLfoMin;
+    }
+    if (rateLfoMax.has_value()) {
+      spec.rateLfoMax = *rateLfoMax;
+    }
+    if (rateLfoActive.has_value()) {
+      spec.rateLfoActive = *rateLfoActive;
+    }
 
     if (beats.has_value() && *beats > 0.0) {
       const auto bpmResult = host->hostApi_->getBpm();
@@ -884,6 +1075,18 @@ int LuaHost::l_o_create(lua_State* l) {
     return 2;
   }
   lua_pushinteger(l, created.value);
+  return 1;
+}
+
+int LuaHost::l_o_duplicate(lua_State* l) {
+  LuaHost* host = fromLuaUpvalue(l);
+  const int loopId = static_cast<int>(luaL_checkinteger(l, 1));
+  const auto duplicated = host->hostApi_->duplicateLoop(loopId);
+  if (!duplicated.ok) {
+    pushLuaError(l, duplicated.error);
+    return 2;
+  }
+  lua_pushinteger(l, duplicated.value);
   return 1;
 }
 
@@ -969,20 +1172,54 @@ int LuaHost::l_o_set(lua_State* l) {
   if (argc == 2 && lua_isnumber(l, 1) && lua_istable(l, 2)) {
     const int loopId = static_cast<int>(lua_tointeger(l, 1));
     LoopProps props;
-    const auto parse = [&](const char* key, std::optional<double>& out) -> bool {
-      const auto v = getOptionalNumberField(l, 2, key);
-      if (v.has_value() && std::isnan(*v)) {
-        return false;
-      }
-      out = v;
-      return true;
-    };
-
-    if (!parse("seconds", props.seconds) || !parse("fade", props.fade) || !parse("pre", props.pre) ||
-        !parse("pre_slew", props.preSlew) || !parse("rec", props.rec) || !parse("rec_slew", props.recSlew) ||
-        !parse("db", props.db) || !parse("db_slew", props.dbSlew) || !parse("pan", props.pan) ||
-        !parse("pan_slew", props.panSlew)) {
+    if (!parseOptionalNumberField(l, 2, "seconds", props.seconds)
+        || !parseOptionalNumberField(l, 2, "fade", props.fade)
+        || !parseOptionalNumberField(l, 2, "pre", props.pre)
+        || !parseOptionalNumberField(l, 2, "pre_slew", props.preSlew)
+        || !parseOptionalNumberField(l, 2, "rec", props.rec)
+        || !parseOptionalNumberField(l, 2, "rec_slew", props.recSlew)
+        || !parseOptionalNumberField(l, 2, "db", props.db)
+        || !parseOptionalNumberField(l, 2, "db_slew", props.dbSlew)
+        || !parseOptionalNumberField(l, 2, "pan", props.pan)
+        || !parseOptionalNumberField(l, 2, "pan_slew", props.panSlew)
+        || !parseOptionalNumberField(l, 2, "rv_send", props.rvSend)
+        || !parseOptionalNumberField(l, 2, "pan_lfo_period", props.panLfoPeriod)
+        || !parseOptionalNumberField(l, 2, "pan_lfo_min", props.panLfoMin)
+        || !parseOptionalNumberField(l, 2, "pan_lfo_max", props.panLfoMax)
+        || !parseOptionalNumberField(l, 2, "db_lfo_period", props.dbLfoPeriod)
+        || !parseOptionalNumberField(l, 2, "db_lfo_min", props.dbLfoMin)
+        || !parseOptionalNumberField(l, 2, "db_lfo_max", props.dbLfoMax)
+        || !parseOptionalNumberField(l, 2, "length_lfo_period", props.lengthLfoPeriod)
+        || !parseOptionalNumberField(l, 2, "length_lfo_min", props.lengthLfoMin)
+        || !parseOptionalNumberField(l, 2, "length_lfo_max", props.lengthLfoMax)
+        || !parseOptionalNumberField(l, 2, "start_lfo_period", props.startLfoPeriod)
+        || !parseOptionalNumberField(l, 2, "start_lfo_min", props.startLfoMin)
+        || !parseOptionalNumberField(l, 2, "start_lfo_max", props.startLfoMax)
+        || !parseOptionalNumberField(l, 2, "rate", props.rate)
+        || !parseOptionalNumberFieldWithAlias(l, 2, "rate_lfo_period", "lfo_period", props.rateLfoPeriod)
+        || !parseOptionalNumberFieldWithAlias(l, 2, "rate_lfo_min", "lfo_min", props.rateLfoMin)
+        || !parseOptionalNumberFieldWithAlias(l, 2, "rate_lfo_max", "lfo_max", props.rateLfoMax)) {
       pushLuaError(l, "loop property values must be numeric");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 2, "pan_lfo_active", props.panLfoActive)) {
+      pushLuaError(l, "pan_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 2, "db_lfo_active", props.dbLfoActive)) {
+      pushLuaError(l, "db_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 2, "length_lfo_active", props.lengthLfoActive)) {
+      pushLuaError(l, "length_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanField(l, 2, "start_lfo_active", props.startLfoActive)) {
+      pushLuaError(l, "start_lfo_active must be boolean");
+      return 2;
+    }
+    if (!parseOptionalBooleanFieldWithAlias(l, 2, "rate_lfo_active", "lfo_active", props.rateLfoActive)) {
+      pushLuaError(l, "rate_lfo_active must be boolean");
       return 2;
     }
 
@@ -1111,6 +1348,50 @@ int LuaHost::l_o_get(lua_State* l) {
     lua_setfield(l, -2, "pan");
     lua_pushnumber(l, loop.value.panSlew);
     lua_setfield(l, -2, "pan_slew");
+    lua_pushnumber(l, loop.value.rvSend);
+    lua_setfield(l, -2, "rv_send");
+    lua_pushnumber(l, loop.value.panLfoPeriod);
+    lua_setfield(l, -2, "pan_lfo_period");
+    lua_pushnumber(l, loop.value.panLfoMin);
+    lua_setfield(l, -2, "pan_lfo_min");
+    lua_pushnumber(l, loop.value.panLfoMax);
+    lua_setfield(l, -2, "pan_lfo_max");
+    lua_pushboolean(l, loop.value.panLfoActive ? 1 : 0);
+    lua_setfield(l, -2, "pan_lfo_active");
+    lua_pushnumber(l, loop.value.dbLfoPeriod);
+    lua_setfield(l, -2, "db_lfo_period");
+    lua_pushnumber(l, loop.value.dbLfoMin);
+    lua_setfield(l, -2, "db_lfo_min");
+    lua_pushnumber(l, loop.value.dbLfoMax);
+    lua_setfield(l, -2, "db_lfo_max");
+    lua_pushboolean(l, loop.value.dbLfoActive ? 1 : 0);
+    lua_setfield(l, -2, "db_lfo_active");
+    lua_pushnumber(l, loop.value.lengthLfoPeriod);
+    lua_setfield(l, -2, "length_lfo_period");
+    lua_pushnumber(l, loop.value.lengthLfoMin);
+    lua_setfield(l, -2, "length_lfo_min");
+    lua_pushnumber(l, loop.value.lengthLfoMax);
+    lua_setfield(l, -2, "length_lfo_max");
+    lua_pushboolean(l, loop.value.lengthLfoActive ? 1 : 0);
+    lua_setfield(l, -2, "length_lfo_active");
+    lua_pushnumber(l, loop.value.startLfoPeriod);
+    lua_setfield(l, -2, "start_lfo_period");
+    lua_pushnumber(l, loop.value.startLfoMin);
+    lua_setfield(l, -2, "start_lfo_min");
+    lua_pushnumber(l, loop.value.startLfoMax);
+    lua_setfield(l, -2, "start_lfo_max");
+    lua_pushboolean(l, loop.value.startLfoActive ? 1 : 0);
+    lua_setfield(l, -2, "start_lfo_active");
+    lua_pushnumber(l, loop.value.rate);
+    lua_setfield(l, -2, "rate");
+    lua_pushnumber(l, loop.value.rateLfoPeriod);
+    lua_setfield(l, -2, "rate_lfo_period");
+    lua_pushnumber(l, loop.value.rateLfoMin);
+    lua_setfield(l, -2, "rate_lfo_min");
+    lua_pushnumber(l, loop.value.rateLfoMax);
+    lua_setfield(l, -2, "rate_lfo_max");
+    lua_pushboolean(l, loop.value.rateLfoActive ? 1 : 0);
+    lua_setfield(l, -2, "rate_lfo_active");
     return 1;
   }
 
