@@ -53,6 +53,28 @@ struct LoopSpec {
   double dbSlew = 0.0;
   double pan = 0.0;
   double panSlew = 0.0;
+  double rvSend = 0.0;
+  double panLfoPeriod = 2.0;
+  double panLfoMin = 0.0;
+  double panLfoMax = 0.0;
+  bool panLfoActive = false;
+  double dbLfoPeriod = 2.0;
+  double dbLfoMin = 0.0;
+  double dbLfoMax = 0.0;
+  bool dbLfoActive = false;
+  double lengthLfoPeriod = 2.0;
+  double lengthLfoMin = 0.0;
+  double lengthLfoMax = 0.0;
+  bool lengthLfoActive = false;
+  double startLfoPeriod = 2.0;
+  double startLfoMin = 0.0;
+  double startLfoMax = 0.0;
+  bool startLfoActive = false;
+  double rate = 1.0;
+  double rateLfoPeriod = 2.0;
+  double rateLfoMin = 1.0;
+  double rateLfoMax = 1.0;
+  bool rateLfoActive = false;
 };
 
 struct LoopProps {
@@ -66,6 +88,28 @@ struct LoopProps {
   std::optional<double> dbSlew;
   std::optional<double> pan;
   std::optional<double> panSlew;
+  std::optional<double> rvSend;
+  std::optional<double> panLfoPeriod;
+  std::optional<double> panLfoMin;
+  std::optional<double> panLfoMax;
+  std::optional<bool> panLfoActive;
+  std::optional<double> dbLfoPeriod;
+  std::optional<double> dbLfoMin;
+  std::optional<double> dbLfoMax;
+  std::optional<bool> dbLfoActive;
+  std::optional<double> lengthLfoPeriod;
+  std::optional<double> lengthLfoMin;
+  std::optional<double> lengthLfoMax;
+  std::optional<bool> lengthLfoActive;
+  std::optional<double> startLfoPeriod;
+  std::optional<double> startLfoMin;
+  std::optional<double> startLfoMax;
+  std::optional<bool> startLfoActive;
+  std::optional<double> rate;
+  std::optional<double> rateLfoPeriod;
+  std::optional<double> rateLfoMin;
+  std::optional<double> rateLfoMax;
+  std::optional<bool> rateLfoActive;
 };
 
 struct LoopState {
@@ -85,6 +129,28 @@ struct LoopState {
   double dbSlew = 0.0;
   double pan = 0.0;
   double panSlew = 0.0;
+  double rvSend = 0.0;
+  double panLfoPeriod = 2.0;
+  double panLfoMin = 0.0;
+  double panLfoMax = 0.0;
+  bool panLfoActive = false;
+  double dbLfoPeriod = 2.0;
+  double dbLfoMin = 0.0;
+  double dbLfoMax = 0.0;
+  bool dbLfoActive = false;
+  double lengthLfoPeriod = 2.0;
+  double lengthLfoMin = 0.0;
+  double lengthLfoMax = 0.0;
+  bool lengthLfoActive = false;
+  double startLfoPeriod = 2.0;
+  double startLfoMin = 0.0;
+  double startLfoMax = 0.0;
+  bool startLfoActive = false;
+  double rate = 1.0;
+  double rateLfoPeriod = 2.0;
+  double rateLfoMin = 1.0;
+  double rateLfoMax = 1.0;
+  bool rateLfoActive = false;
 };
 
 struct EngineProps {
@@ -139,6 +205,7 @@ class RuntimeHostApi {
   virtual ~RuntimeHostApi() = default;
 
   virtual RuntimeHostResult<int> createLoop(const LoopSpec& spec) = 0;
+  virtual RuntimeHostResult<int> duplicateLoop(int loopId) = 0;
   virtual RuntimeHostStatus deleteLoop(int loopId) = 0;
   virtual RuntimeHostStatus clearLoop(int loopId) = 0;
   virtual RuntimeHostResult<std::vector<int>> listLoops() = 0;

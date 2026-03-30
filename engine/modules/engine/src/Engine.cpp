@@ -40,6 +40,8 @@ Voice::NotePlaybackParams toVoiceNotePlaybackParams(const Engine::NotePlaybackPa
     converted.adsr.releaseSeconds = params.adsr.releaseSeconds;
     converted.startMode = toVoiceStartMode(params.startMode);
     converted.noteStartPercent = params.noteStartPercent;
+    converted.resetEverySeconds = params.resetEverySeconds;
+    converted.resetToPercent = params.resetToPercent;
     return converted;
 }
 

@@ -230,7 +230,64 @@ print('started half-beat clock id', half_id)
 metro.event.tick = function(i, stage)
   print('metro', i, stage)
 end
-metro.start(1, 0.25, 4, 0)`,
+metro.start(1, 0.25, 4, 0)
+
+-- example: duplicate + random lfos
+clock.run(function()
+  math.randomseed(os.time())
+
+  local total_seconds = 5
+
+  local function random_lfos()
+    return {
+      rv_send = 0.3,
+
+      pan_lfo_min = -1.0,
+      pan_lfo_max = 1.0,
+      pan_lfo_period = 10.0 + (20.0 * math.random()),
+      pan_lfo_active = true,
+
+      db_lfo_min = -12.0,
+      db_lfo_max = 12.0,
+      db_lfo_period = 10.0 + (20.0 * math.random()),
+      db_lfo_active = true,
+
+      length_lfo_min = 0.25,
+      length_lfo_max = 3.0,
+      length_lfo_period = 10.0 + (20.0 * math.random()),
+      length_lfo_active = true,
+
+      start_lfo_min = 10.0,
+      start_lfo_max = 11.0,
+      start_lfo_period = 10.0 + (20.0 * math.random()),
+      start_lfo_active = true
+    }
+  end
+
+  -- delete all loops
+  for _, id in ipairs(o.list()) do
+    assert(o.delete(id))
+  end
+
+  -- create + record total_seconds seconds
+  local src = assert(o.create({ seconds = total_seconds }))
+  assert(o.play(src, true))
+  assert(o.record(src, true))
+  clock.sleep(total_seconds)
+  assert(o.record(src, false))
+
+
+  -- duplicate 5 times, each with fixed rate + random LFOs + rv_send
+  local rates = { 2.0, -0.5, 0.5, 0.25, 0.125 }
+  for i = 1, #rates do
+    local dup = assert(o.duplicate(src))
+    local props = random_lfos()
+    props.rate = rates[i]
+    assert(o.set(dup, props))
+  end
+  -- source loop gets random LFOs + rv_send
+  assert(o.set(src, random_lfos()))
+end)`,
   }])
   const [activeFileId, setActiveFileId] = useState<string>('file-1')
   const [consoleEntries, setConsoleEntries] = useState<ConsoleEntry[]>([])

@@ -42,6 +42,17 @@ RuntimeHostStatus toHostStatus(oooo::Status status) {
   return RuntimeHostStatus::failure(statusToString(status.code));
 }
 
+double wrapPhase01(double phase) {
+  if (!std::isfinite(phase)) {
+    return 0.0;
+  }
+  double wrapped = std::fmod(phase, 1.0);
+  if (wrapped < 0.0) {
+    wrapped += 1.0;
+  }
+  return wrapped;
+}
+
 class EngineRuntimeHostApi final : public RuntimeHostApi {
  public:
   EngineRuntimeHostApi() {
@@ -115,6 +126,28 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
     storage.state.dbSlew = spec.dbSlew;
     storage.state.pan = spec.pan;
     storage.state.panSlew = spec.panSlew;
+    storage.state.rvSend = spec.rvSend;
+    storage.state.panLfoPeriod = spec.panLfoPeriod;
+    storage.state.panLfoMin = spec.panLfoMin;
+    storage.state.panLfoMax = spec.panLfoMax;
+    storage.state.panLfoActive = spec.panLfoActive;
+    storage.state.dbLfoPeriod = spec.dbLfoPeriod;
+    storage.state.dbLfoMin = spec.dbLfoMin;
+    storage.state.dbLfoMax = spec.dbLfoMax;
+    storage.state.dbLfoActive = spec.dbLfoActive;
+    storage.state.lengthLfoPeriod = spec.lengthLfoPeriod;
+    storage.state.lengthLfoMin = spec.lengthLfoMin;
+    storage.state.lengthLfoMax = spec.lengthLfoMax;
+    storage.state.lengthLfoActive = spec.lengthLfoActive;
+    storage.state.startLfoPeriod = spec.startLfoPeriod;
+    storage.state.startLfoMin = spec.startLfoMin;
+    storage.state.startLfoMax = spec.startLfoMax;
+    storage.state.startLfoActive = spec.startLfoActive;
+    storage.state.rate = spec.rate;
+    storage.state.rateLfoPeriod = spec.rateLfoPeriod;
+    storage.state.rateLfoMin = spec.rateLfoMin;
+    storage.state.rateLfoMax = spec.rateLfoMax;
+    storage.state.rateLfoActive = spec.rateLfoActive;
 
     loops_.emplace(loopId, std::move(storage));
     LoopProps props;
@@ -125,6 +158,28 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
     props.dbSlew = spec.dbSlew;
     props.pan = spec.pan;
     props.panSlew = spec.panSlew;
+    props.rvSend = spec.rvSend;
+    props.panLfoPeriod = spec.panLfoPeriod;
+    props.panLfoMin = spec.panLfoMin;
+    props.panLfoMax = spec.panLfoMax;
+    props.panLfoActive = spec.panLfoActive;
+    props.dbLfoPeriod = spec.dbLfoPeriod;
+    props.dbLfoMin = spec.dbLfoMin;
+    props.dbLfoMax = spec.dbLfoMax;
+    props.dbLfoActive = spec.dbLfoActive;
+    props.lengthLfoPeriod = spec.lengthLfoPeriod;
+    props.lengthLfoMin = spec.lengthLfoMin;
+    props.lengthLfoMax = spec.lengthLfoMax;
+    props.lengthLfoActive = spec.lengthLfoActive;
+    props.startLfoPeriod = spec.startLfoPeriod;
+    props.startLfoMin = spec.startLfoMin;
+    props.startLfoMax = spec.startLfoMax;
+    props.startLfoActive = spec.startLfoActive;
+    props.rate = spec.rate;
+    props.rateLfoPeriod = spec.rateLfoPeriod;
+    props.rateLfoMin = spec.rateLfoMin;
+    props.rateLfoMax = spec.rateLfoMax;
+    props.rateLfoActive = spec.rateLfoActive;
     const auto setStatus = setLoop(loopId, props);
     if (!setStatus.ok) {
       const auto handle = loops_[loopId].handle;
@@ -133,6 +188,176 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
       return RuntimeHostResult<int>::failure(setStatus.error);
     }
     return RuntimeHostResult<int>::success(loopId);
+  }
+
+  RuntimeHostResult<int> duplicateLoop(int loopId) override {
+    if (!initialized_) {
+      return RuntimeHostResult<int>::failure(initError_);
+    }
+
+    auto* source = findLoop(loopId);
+    if (!source) {
+      return RuntimeHostResult<int>::failure("invalid loop_id");
+    }
+
+    const auto sourceSnapshot = engine_.getLoopSnapshot(source->handle);
+    if (!sourceSnapshot.ok()) {
+      return RuntimeHostResult<int>::failure(statusToString(sourceSnapshot.status().code));
+    }
+    const auto snapshot = sourceSnapshot.value();
+    const auto sourceHandle = source->handle;
+    const LoopState sourceState = source->state;
+    const std::vector<double> sourceLeft = source->left;
+    const std::vector<double> sourceRight = source->right;
+
+    const std::size_t sourceFrameCount = std::min(sourceLeft.size(), sourceRight.size());
+    if (sourceFrameCount == 0) {
+      return RuntimeHostResult<int>::failure("invalid_loop_buffer");
+    }
+    const double duplicatedAllocSeconds = sourceState.allocSeconds > 0.0
+        ? sourceState.allocSeconds
+        : (static_cast<double>(sourceFrameCount) / kSampleRate);
+
+    LoopStorage storage;
+    storage.left.assign(sourceFrameCount, 0.0);
+    storage.right.assign(sourceFrameCount, 0.0);
+
+    oooo::Engine::LoopConfiguration config;
+    config.bufferLeft = storage.left.data();
+    config.bufferRight = storage.right.data();
+    config.bufferFrames = static_cast<std::uint32_t>(sourceFrameCount);
+    config.initialLengthSeconds = sourceState.seconds > 0.0 ? sourceState.seconds : snapshot.loopLengthSeconds;
+    config.crossfadeTimeSeconds = 0.01;
+    config.mainInputLeftGain = 1.0;
+    config.mainInputRightGain = 1.0;
+    config.inputWriteGain = sourceState.rec;
+    config.bufferKeepGain = sourceState.pre;
+
+    const auto created = engine_.createLoop(config);
+    if (!created.ok()) {
+      return RuntimeHostResult<int>::failure(statusToString(created.status().code));
+    }
+
+    const int duplicatedLoopId = nextLoopId_++;
+    storage.handle = created.value();
+    storage.state = sourceState;
+    storage.state.loopId = duplicatedLoopId;
+    storage.state.seconds = sourceState.seconds > 0.0 ? sourceState.seconds : snapshot.loopLengthSeconds;
+    storage.state.allocSeconds = duplicatedAllocSeconds;
+    loops_.emplace(duplicatedLoopId, std::move(storage));
+
+    auto rollbackDuplicate = [this, duplicatedLoopId]() {
+      const auto it = loops_.find(duplicatedLoopId);
+      if (it == loops_.end()) {
+        return;
+      }
+      const auto handle = it->second.handle;
+      loops_.erase(it);
+      (void)engine_.destroyLoop(handle);
+    };
+
+    auto* duplicated = findLoop(duplicatedLoopId);
+    if (!duplicated) {
+      rollbackDuplicate();
+      return RuntimeHostResult<int>::failure("duplicate_loop_missing");
+    }
+
+    const auto loadStatus = engine_.loadLoopAudio(
+        duplicated->handle,
+        oooo::Engine::LoopAudioData {
+            sourceLeft.data(),
+            sourceRight.data(),
+            static_cast<std::uint32_t>(sourceFrameCount),
+            kSampleRate});
+    if (!loadStatus.ok()) {
+      rollbackDuplicate();
+      return RuntimeHostResult<int>::failure(statusToString(loadStatus.code));
+    }
+
+    LoopProps props;
+    props.seconds = sourceState.seconds > 0.0 ? sourceState.seconds : snapshot.loopLengthSeconds;
+    props.fade = sourceState.fade;
+    props.pre = sourceState.pre;
+    props.preSlew = sourceState.preSlew;
+    props.rec = sourceState.rec;
+    props.recSlew = sourceState.recSlew;
+    props.db = sourceState.db;
+    props.dbSlew = sourceState.dbSlew;
+    props.pan = sourceState.pan;
+    props.panSlew = sourceState.panSlew;
+    props.rvSend = sourceState.rvSend;
+    props.panLfoPeriod = sourceState.panLfoPeriod;
+    props.panLfoMin = sourceState.panLfoMin;
+    props.panLfoMax = sourceState.panLfoMax;
+    props.panLfoActive = sourceState.panLfoActive;
+    props.dbLfoPeriod = sourceState.dbLfoPeriod;
+    props.dbLfoMin = sourceState.dbLfoMin;
+    props.dbLfoMax = sourceState.dbLfoMax;
+    props.dbLfoActive = sourceState.dbLfoActive;
+    props.lengthLfoPeriod = sourceState.lengthLfoPeriod;
+    props.lengthLfoMin = sourceState.lengthLfoMin;
+    props.lengthLfoMax = sourceState.lengthLfoMax;
+    props.lengthLfoActive = sourceState.lengthLfoActive;
+    props.startLfoPeriod = sourceState.startLfoPeriod;
+    props.startLfoMin = sourceState.startLfoMin;
+    props.startLfoMax = sourceState.startLfoMax;
+    props.startLfoActive = sourceState.startLfoActive;
+    props.rate = sourceState.rate;
+    props.rateLfoPeriod = sourceState.rateLfoPeriod;
+    props.rateLfoMin = sourceState.rateLfoMin;
+    props.rateLfoMax = sourceState.rateLfoMax;
+    props.rateLfoActive = sourceState.rateLfoActive;
+
+    const auto setStatus = setLoop(duplicatedLoopId, props);
+    if (!setStatus.ok) {
+      rollbackDuplicate();
+      return RuntimeHostResult<int>::failure(setStatus.error);
+    }
+
+    const auto sourceBoundaries = engine_.getLoopBoundaries(sourceHandle);
+    if (sourceBoundaries.ok()) {
+      const auto boundaryStatus =
+          engine_.setLoopBoundaries(duplicated->handle, sourceBoundaries.value().startSeconds,
+                                    sourceBoundaries.value().endSeconds);
+      if (!boundaryStatus.ok()) {
+        rollbackDuplicate();
+        return RuntimeHostResult<int>::failure(statusToString(boundaryStatus.code));
+      }
+    }
+
+    const auto cutStatus = engine_.cutToPositionSeconds(duplicated->handle, snapshot.positionSeconds);
+    if (!cutStatus.ok()) {
+      rollbackDuplicate();
+      return RuntimeHostResult<int>::failure(statusToString(cutStatus.code));
+    }
+
+    if (snapshot.isPlaying) {
+      const auto playStatus = engine_.commandLoop(duplicated->handle, oooo::Engine::LoopCommand::StartPlayback);
+      if (!playStatus.ok()) {
+        rollbackDuplicate();
+        return RuntimeHostResult<int>::failure(statusToString(playStatus.code));
+      }
+    }
+
+    if (snapshot.isRecording) {
+      const auto recordStatus = engine_.commandLoop(duplicated->handle, oooo::Engine::LoopCommand::StartRecording);
+      if (!recordStatus.ok()) {
+        rollbackDuplicate();
+        return RuntimeHostResult<int>::failure(statusToString(recordStatus.code));
+      }
+    }
+
+    duplicated = findLoop(duplicatedLoopId);
+    if (duplicated) {
+      duplicated->state.playing = snapshot.isPlaying;
+      duplicated->state.recording = snapshot.isRecording;
+      duplicated->state.pos = snapshot.positionSeconds;
+      duplicated->state.posNorm = snapshot.normalizedHeadPosition;
+      duplicated->state.seconds = sourceState.seconds > 0.0 ? sourceState.seconds : snapshot.loopLengthSeconds;
+      duplicated->state.allocSeconds = duplicatedAllocSeconds;
+    }
+
+    return RuntimeHostResult<int>::success(duplicatedLoopId);
   }
 
   RuntimeHostStatus deleteLoop(int loopId) override {
@@ -242,6 +467,80 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
         return toHostStatus(s);
       }
     }
+    if (props.rvSend.has_value()) {
+      const auto s = engine_.setSendReverb(storage->handle, *props.rvSend);
+      if (!s.ok()) {
+        return toHostStatus(s);
+      }
+      storage->state.rvSend = *props.rvSend;
+    }
+    if (props.panLfoPeriod.has_value()) {
+      storage->state.panLfoPeriod = *props.panLfoPeriod;
+    }
+    if (props.panLfoMin.has_value()) {
+      storage->state.panLfoMin = *props.panLfoMin;
+    }
+    if (props.panLfoMax.has_value()) {
+      storage->state.panLfoMax = *props.panLfoMax;
+    }
+    if (props.panLfoActive.has_value()) {
+      storage->state.panLfoActive = *props.panLfoActive;
+    }
+    if (props.dbLfoPeriod.has_value()) {
+      storage->state.dbLfoPeriod = *props.dbLfoPeriod;
+    }
+    if (props.dbLfoMin.has_value()) {
+      storage->state.dbLfoMin = *props.dbLfoMin;
+    }
+    if (props.dbLfoMax.has_value()) {
+      storage->state.dbLfoMax = *props.dbLfoMax;
+    }
+    if (props.dbLfoActive.has_value()) {
+      storage->state.dbLfoActive = *props.dbLfoActive;
+    }
+    if (props.lengthLfoPeriod.has_value()) {
+      storage->state.lengthLfoPeriod = *props.lengthLfoPeriod;
+    }
+    if (props.lengthLfoMin.has_value()) {
+      storage->state.lengthLfoMin = *props.lengthLfoMin;
+    }
+    if (props.lengthLfoMax.has_value()) {
+      storage->state.lengthLfoMax = *props.lengthLfoMax;
+    }
+    if (props.lengthLfoActive.has_value()) {
+      storage->state.lengthLfoActive = *props.lengthLfoActive;
+    }
+    if (props.startLfoPeriod.has_value()) {
+      storage->state.startLfoPeriod = *props.startLfoPeriod;
+    }
+    if (props.startLfoMin.has_value()) {
+      storage->state.startLfoMin = *props.startLfoMin;
+    }
+    if (props.startLfoMax.has_value()) {
+      storage->state.startLfoMax = *props.startLfoMax;
+    }
+    if (props.startLfoActive.has_value()) {
+      storage->state.startLfoActive = *props.startLfoActive;
+    }
+    if (props.rate.has_value()) {
+      const auto s = engine_.setPlaybackRate(storage->handle, *props.rate);
+      if (!s.ok()) {
+        return toHostStatus(s);
+      }
+      storage->state.rate = *props.rate;
+    }
+    if (props.rateLfoPeriod.has_value()) {
+      storage->state.rateLfoPeriod = *props.rateLfoPeriod;
+    }
+    if (props.rateLfoMin.has_value()) {
+      storage->state.rateLfoMin = *props.rateLfoMin;
+    }
+    if (props.rateLfoMax.has_value()) {
+      storage->state.rateLfoMax = *props.rateLfoMax;
+    }
+    if (props.rateLfoActive.has_value()) {
+      storage->state.rateLfoActive = *props.rateLfoActive;
+    }
     return RuntimeHostStatus::success();
   }
 
@@ -258,10 +557,10 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
     const auto snap = snapResult.value();
     state.playing = snap.isPlaying;
     state.recording = snap.isRecording;
-    state.pos = snap.positionSeconds;
+    state.pos = snap.normalizedHeadPosition * snap.loopLengthSeconds;
     state.posNorm = snap.normalizedHeadPosition;
-    state.seconds = snap.loopLengthSeconds;
-    state.allocSeconds = snap.allocationLengthSeconds;
+    state.seconds = storage->state.seconds;
+    state.allocSeconds = storage->state.allocSeconds;
     return RuntimeHostResult<LoopState>::success(state);
   }
 
@@ -303,11 +602,20 @@ class EngineRuntimeHostApi final : public RuntimeHostApi {
     if (!storage) {
       return RuntimeHostStatus::failure("invalid loop_id");
     }
-    const auto s = engine_.cutToPositionSeconds(storage->handle, seconds);
+    const auto snap = engine_.getLoopSnapshot(storage->handle);
+    if (!snap.ok()) {
+      return RuntimeHostStatus::failure(statusToString(snap.status().code));
+    }
+    if (!(snap.value().loopLengthSeconds > 0.0)) {
+      return RuntimeHostStatus::failure("invalid_state");
+    }
+    const double normalized = wrapPhase01(seconds / snap.value().loopLengthSeconds);
+    const auto s = engine_.cutToNormalizedPosition(storage->handle, normalized);
     if (!s.ok()) {
       return toHostStatus(s);
     }
-    storage->state.pos = seconds;
+    storage->state.posNorm = normalized;
+    storage->state.pos = normalized * snap.value().loopLengthSeconds;
     return RuntimeHostStatus::success();
   }
 

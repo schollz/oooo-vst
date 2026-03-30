@@ -22,6 +22,8 @@ const ParameterRange kTapeBassQRange {0.25, 4.0};
 const ParameterRange kNoteAdsrSecondsRange {0.0, 20.0};
 const ParameterRange kNoteAdsrSustainRange {0.0, 1.0};
 const ParameterRange kNoteStartPercentRange {0.0, 100.0};
+const ParameterRange kNoteResetEverySecondsRange {0.0, 60.0};
+const ParameterRange kNoteResetToPercentRange {0.0, 100.0};
 
 double clampToRange(double value, const ParameterRange& range) {
     if (value < range.minimum) {
@@ -111,6 +113,14 @@ double clampNoteAdsrSustain(double sustainLevel) {
 
 double clampNoteStartPercent(double percent) {
     return clampToRange(percent, kNoteStartPercentRange);
+}
+
+double clampNoteResetEverySeconds(double seconds) {
+    return clampToRange(seconds, kNoteResetEverySecondsRange);
+}
+
+double clampNoteResetToPercent(double percent) {
+    return clampToRange(percent, kNoteResetToPercentRange);
 }
 
 }  // namespace oooo
