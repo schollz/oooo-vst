@@ -317,6 +317,7 @@ bool GridRuntime::poll(int timeoutMs) {
   if (fd < 0) {
     return false;
   }
+  constexpr short kPollFatalBits = static_cast<short>(POLLERR | POLLHUP | POLLNVAL);
 
   pollfd pfd;
   pfd.fd = fd;
@@ -325,14 +326,18 @@ bool GridRuntime::poll(int timeoutMs) {
 
   const int pollResult = ::poll(&pfd, 1, timeoutMs);
   if (pollResult < 0) {
-    return errno == EINTR;
+    return errno == EINTR || errno == EAGAIN;
   }
   if (pollResult == 0) {
     return true;
   }
 
-  if ((pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+  const bool hasInput = (pfd.revents & POLLIN) != 0;
+  if ((pfd.revents & kPollFatalBits) != 0 && !hasInput) {
     return false;
+  }
+  if (!hasInput) {
+    return true;
   }
 
   const int handled = monome_event_handle_next(handle_);
@@ -350,13 +355,17 @@ bool GridRuntime::poll(int timeoutMs) {
 
     const int pendingResult = ::poll(&pending, 1, 0);
     if (pendingResult < 0) {
-      return errno == EINTR;
+      return errno == EINTR || errno == EAGAIN;
     }
     if (pendingResult == 0) {
       break;
     }
-    if ((pending.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+    const bool pendingHasInput = (pending.revents & POLLIN) != 0;
+    if ((pending.revents & kPollFatalBits) != 0 && !pendingHasInput) {
       return false;
+    }
+    if (!pendingHasInput) {
+      break;
     }
 
     if (monome_event_handle_next(handle_) < 0) {
